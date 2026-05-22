@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Question Bank Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f5f7fb; --card: #ffffff; --ink: #1c2433; --muted: #5b6677; --line: #e2e8f2;
+    --accent: #1f4e79; --accent2: #2e75b6; --accent-soft: #e8f0fb;
+    --ok: #1a7f4b; --bad: #b3261e; --radius: 12px;
+    --shadow: 0 1px 3px rgba(20,35,60,.08), 0 6px 18px rgba(20,35,60,.06);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.5; font-size: 15px; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 22px 18px 70px; }
+  header.top { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .logo { width: 44px; height: 44px; border-radius: 10px; flex: none; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 18px; }
+  header.top h1 { font-size: 21px; margin: 0; letter-spacing: -.2px; }
+  header.top p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; margin-bottom: 18px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--accent); margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .card h2 .step { background: var(--accent); color: #fff; width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  textarea, input[type="text"], input[type="number"], input[type="password"], select {
+    width: 100%; padding: 10px 12px; font-size: 14px; font-family: inherit; color: var(--ink);
+    background: #fff; border: 1px solid var(--line); border-radius: 9px; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  textarea:focus, input:focus, select:focus { border-color: var(--accent2); box-shadow: 0 0 0 3px var(--accent-soft); }
+  textarea { resize: vertical; min-height: 150px; line-height: 1.45; }
+  .grid { display: grid; gap: 14px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; }
+  .field { flex: 1 1 140px; min-width: 120px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .hint a { color: var(--accent2); }
+
+  .sumnote { font-size: 12px; margin-top: 8px; white-space: pre-line; }
+  .sumnote.bad { color: var(--bad); }
+  .sumnote.ok { color: var(--ok); }
+
+  table.split { border-collapse: collapse; margin-top: 6px; }
+  table.split th, table.split td { padding: 5px 10px 5px 0; text-align: left; font-size: 13px; }
+  table.split th { color: var(--muted); font-weight: 600; }
+  table.split td:first-child, table.split th:first-child { color: var(--ink); font-weight: 600; padding-right: 16px; }
+  table.split input { width: 90px; }
+
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; font-weight: 600; cursor: pointer; border-radius: 9px; border: 1px solid transparent; padding: 11px 18px; transition: transform .05s, background .15s; }
+  button:active { transform: translateY(1px); }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #173b5c; }
+  .btn-primary:disabled { background: #9fb3c8; cursor: not-allowed; }
+  .btn-ghost { background: #fff; color: var(--accent); border-color: var(--line); }
+  .btn-ghost:hover { background: var(--accent-soft); }
+  .btn-ghost:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-sm { padding: 7px 12px; font-size: 13px; }
+
+  .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); font-weight: 600; cursor: pointer; }
+  .toggle input { width: auto; }
+
+  .status { font-size: 13px; color: var(--muted); min-height: 18px; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--accent-soft); border-top-color: var(--accent2); border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 7px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .banner { padding: 11px 14px; border-radius: 9px; font-size: 13px; margin-bottom: 14px; display: none; }
+  .banner.err { background: #fdeae8; color: var(--bad); border: 1px solid #f3c9c5; display: block; }
+  .banner.info { background: var(--accent-soft); color: var(--accent); border: 1px solid #cfe0f5; display: block; }
+
+  .keyrow { display: flex; gap: 8px; align-items: stretch; }
+  .keyrow input { flex: 1; }
+  .saved { font-size: 12px; color: var(--ok); margin-top: 6px; min-height: 14px; }
+
+  #paper { display: none; }
+  .paper-head { text-align: center; border-bottom: 2px solid var(--accent2); padding-bottom: 12px; margin-bottom: 6px; }
+  .paper-head h2 { color: var(--accent); font-size: 22px; margin: 0; text-transform: none; letter-spacing: 0; }
+  .paper-head .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .paper-head .marks { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .part-title { font-size: 16px; color: var(--accent); font-weight: 700; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin: 22px 0 4px; }
+  .part-instr { font-size: 12px; color: var(--muted); font-style: italic; margin: 4px 0 12px; }
+  .q { margin: 12px 0; }
+  .q .stem { font-weight: 600; }
+  .q .num { color: var(--accent); font-weight: 700; }
+  pre.code { background: #f3f5f9; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0 0; font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-x: auto; color: #1c2433; }
+  .opts { list-style: none; margin: 6px 0 0; padding: 0 0 0 20px; }
+  .opts li { margin: 3px 0; }
+  .opts .ol { font-weight: 700; margin-right: 4px; }
+  .keywrap { margin-top: 26px; border-top: 3px double var(--accent2); padding-top: 14px; }
+  .keywrap h2 { text-align: center; color: var(--accent); font-size: 20px; margin: 0 0 10px; }
+  table.akey { border-collapse: collapse; width: 100%; margin: 8px 0 16px; font-size: 13px; }
+  table.akey th, table.akey td { border: 1px solid var(--line); padding: 6px 8px; text-align: center; }
+  table.akey th { background: var(--accent-soft); color: var(--accent); }
+  .keyitem { margin: 10px 0; }
+  .keyitem .qq { font-weight: 600; }
+  .keyitem .aa { color: #243; margin-top: 2px; }
+  .keyitem ul { margin: 4px 0 0; padding-left: 20px; }
+  .keyitem ul li { margin: 2px 0; }
+
+  footer.tip { font-size: 12px; color: var(--muted); text-align: center; margin-top: 24px; }
+
+  @media print { body { background: #fff; } .noprint { display: none !important; } .wrap { max-width: none; padding: 0; } #paper { display: block !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo">QB</div>
+    <div>
+      <h1>Question Bank Generator</h1>
+      <p>Paste a syllabus, set the structure, and generate an exam paper with answer key &mdash; download as Word or PDF.</p>
+    </div>
+  </header>
+
+  <div id="banner" class="banner"></div>
+
+  <!-- AI SETTINGS -->
+  <div class="card noprint">
+    <h2><span class="step">A</span> AI Settings</h2>
+    <div class="row">
+      <div class="field" style="flex:1 1 200px;">
+        <label for="provider">AI provider</label>
+        <select id="provider">
+          <option value="anthropic">Anthropic (Claude)</option>
+          <option value="gemini">Google Gemini</option>
+          <option value="openrouter">OpenRouter</option>
+        </select>
+      </div>
+      <div class="field" style="flex:2 1 320px;">
+        <label for="apiKey" id="keyLabel">API key</label>
+        <div class="keyrow">
+          <input type="password" id="apiKey" placeholder="API key" autocomplete="off" />
+          <button id="showKey" class="btn-ghost btn-sm" type="button">Show</button>
+          <button id="saveKey" class="btn-ghost btn-sm" type="button">Save</button>
+        </div>
+        <div id="keySaved" class="saved"></div>
+      </div>
+      <div class="field" style="flex:1 1 220px;">
+        <label for="model">Model</label>
+        <input type="text" id="model" list="modelList" />
+        <datalist id="modelList"></datalist>
+      </div>
+    </div>
+    <div class="hint" id="keyHelp"></div>
+  </div>
+
+  <!-- SYLLABUS -->
+  <div class="card noprint">
+    <h2><span class="step">1</span> Syllabus &amp; Subject</h2>
+    <div class="grid">
+      <div class="row">
+        <div class="field" style="flex:2 1 240px;"><label for="subject">Subject</label><input type="text" id="subject" placeholder="e.g. Data Structures" /></div>
+        <div class="field" style="flex:2 1 240px;"><label for="topic">Unit / Topic (optional)</label><input type="text" id="topic" placeholder="e.g. Linked Lists" /></div>
+        <div class="field" style="flex:1 1 160px;">
+          <label for="level">Student level</label>
+          <select id="level"><option>Diploma</option><option selected>Undergraduate</option><option>Engineering</option><option>Postgraduate</option></select>
+        </div>
+      </div>
+      <div>
+        <label for="syllabus">Syllabus (topics, units, subtopics)</label>
+        <textarea id="syllabus" placeholder="Paste the syllabus here. List units / topics / subtopics."></textarea>
+        <div class="hint">Questions are generated strictly from the topics you paste here &mdash; nothing outside the syllabus.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STRUCTURE -->
+  <div class="card noprint">
+    <h2><span class="step">2</span> Structure &amp; Difficulty</h2>
+    <div class="row">
+      <div class="field"><label for="numA">Part A &mdash; MCQs (1 mark)</label><input type="number" id="numA" min="0" max="30" placeholder="e.g. 10" /></div>
+      <div class="field"><label for="numB">Part B &mdash; Short (2 marks)</label><input type="number" id="numB" min="0" max="30" placeholder="e.g. 10" /></div>
+      <div class="field"><label for="numC">Part C &mdash; Long (16 marks)</label><input type="number" id="numC" min="0" max="20" placeholder="e.g. 5" /></div>
+    </div>
+
+    <div style="margin-top:16px;">
+      <label>Theory / Coding split &mdash; per section</label>
+      <table class="split">
+        <tr><th>Section</th><th>Theory</th><th>Coding</th></tr>
+        <tr><td>Part A (MCQ)</td><td><input type="number" id="aTheory" min="0" max="30" placeholder="auto" /></td><td><input type="number" id="aCoding" min="0" max="30" placeholder="auto" /></td></tr>
+        <tr><td>Part B (Short)</td><td><input type="number" id="bTheory" min="0" max="30" placeholder="auto" /></td><td><input type="number" id="bCoding" min="0" max="30" placeholder="auto" /></td></tr>
+        <tr><td>Part C (Long)</td><td><input type="number" id="cTheory" min="0" max="20" placeholder="auto" /></td><td><input type="number" id="cCoding" min="0" max="20" placeholder="auto" /></td></tr>
+      </table>
+      <div id="typenote" class="sumnote ok"></div>
+      <div class="hint">Leave a section blank to let the AI decide its theory/coding mix. Coding questions ask students to write code, predict output, fix errors, or implement an algorithm.</div>
+    </div>
+
+    <div style="margin-top:16px;">
+      <label>Difficulty distribution (%)</label>
+      <div class="row">
+        <div class="field"><label for="dEasy" style="font-weight:500;">Easy</label><input type="number" id="dEasy" min="0" max="100" placeholder="e.g. 30" /></div>
+        <div class="field"><label for="dMed" style="font-weight:500;">Medium</label><input type="number" id="dMed" min="0" max="100" placeholder="e.g. 50" /></div>
+        <div class="field"><label for="dHard" style="font-weight:500;">Difficult</label><input type="number" id="dHard" min="0" max="100" placeholder="e.g. 20" /></div>
+      </div>
+      <div id="sumnote" class="sumnote ok">Total: 100%</div>
+      <div class="hint">Difficulty guides generation but is not printed next to questions in the paper.</div>
+    </div>
+
+    <div style="margin-top:14px;" class="actions">
+      <label class="toggle"><input type="checkbox" id="sepKey" checked /> Separate answer key section</label>
+    </div>
+
+    <div style="margin-top:16px;">
+      <label for="notes">Additional instructions / comments (optional)</label>
+      <textarea id="notes" style="min-height:90px;" placeholder="Any special guidance for this paper, e.g.&#10;- Use C language for all code snippets&#10;- Give extra weight to Unit 2 (Singly Linked List)&#10;- Avoid questions on circular doubly linked lists&#10;- Keep the wording simple for first-year students&#10;- Include at least one diagram-based question in Part C"></textarea>
+      <div class="hint">These notes are passed to the AI as extra instructions. Questions still stay strictly within the syllabus above.</div>
+    </div>
+  </div>
+
+  <!-- GENERATE -->
+  <div class="card noprint">
+    <div class="actions">
+      <button id="genBtn" class="btn-primary">Generate question bank</button>
+      <button id="exampleBtn" class="btn-ghost" type="button">Load example syllabus</button>
+      <button id="clearBtn" class="btn-ghost" type="button">Clear</button>
+      <span id="status" class="status"></span>
+    </div>
+  </div>
+
+  <!-- OUTPUT -->
+  <div class="card">
+    <div class="actions noprint" style="margin-bottom:14px;">
+      <button id="wordBtn" class="btn-ghost" type="button" disabled>Download Word</button>
+      <button id="pdfBtn" class="btn-ghost" type="button" disabled>Download PDF</button>
+      <button id="printBtn" class="btn-ghost" type="button" disabled>Print</button>
+      <button id="copyBtn" class="btn-ghost" type="button" disabled>Copy as text</button>
+      <button id="regenBtn" class="btn-ghost" type="button" disabled>Regenerate</button>
+    </div>
+    <div id="empty" class="status" style="text-align:center; padding:30px 0;">Your generated question bank will appear here.</div>
+    <div id="paper"></div>
+  </div>
+
+  <footer class="tip noprint">Questions are written by AI from your syllabus. Always review for accuracy before use.</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var LS_KEY = "qbank_state_v4";
+  var LS_OUT = "qbank_output_v4";
+  var LS_PROVIDER = "qbank_provider_v1";
+
+  var PROVIDERS = {
+    anthropic: {
+      label: "Anthropic (Claude)", keyPlaceholder: "sk-ant-...", defaultModel: "claude-sonnet-4-6",
+      models: ["claude-sonnet-4-6", "claude-opus-4-6", "claude-haiku-4-5-20251001", "claude-3-5-sonnet-20241022", "claude-3-5-haiku-20241022"],
+      link: "https://console.anthropic.com/settings/keys", linkText: "console.anthropic.com"
+    },
+    gemini: {
+      label: "Google Gemini", keyPlaceholder: "AIza...", defaultModel: "gemini-2.5-flash",
+      models: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro"],
+      link: "https://aistudio.google.com/app/apikey", linkText: "aistudio.google.com"
+    },
+    openrouter: {
+      label: "OpenRouter", keyPlaceholder: "sk-or-...", defaultModel: "anthropic/claude-3.5-sonnet",
+      models: ["anthropic/claude-3.5-sonnet", "openai/gpt-4o-mini", "google/gemini-2.0-flash-001", "meta-llama/llama-3.1-70b-instruct", "deepseek/deepseek-chat"],
+      link: "https://openrouter.ai/keys", linkText: "openrouter.ai/keys"
+    }
+  };
+
+  var EXAMPLE = {
+    subject: "Data Structures", topic: "Linked Lists",
+    syllabus:
+"1. Concept and Memory Management - Dynamic allocation, advantages over arrays, and structure of a linked list node.\n" +
+"2. Singly Linked List (SLL) - Creation, traversal, insertion (beginning, end, position), deletion, and search.\n" +
+"3. Doubly and Circular Linked Lists - Bidirectional traversal, insertion/deletion in DLL; circular SLL/DLL operations.\n" +
+"4. Applications - Implementation of polynomial addition, stacks, queues, and navigation systems."
+  };
+
+  // ---------- helpers ----------
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function letter(i) { return String.fromCharCode(65 + i); }
+  function hasCode(it) { return it && it.code != null && String(it.code).trim() !== ""; }
+  function codeBlock(it) { return hasCode(it) ? '<pre class="code">' + esc(String(it.code).replace(/\r/g, "")) + '</pre>' : ''; }
+  function codeLines(it) { return hasCode(it) ? String(it.code).replace(/\r/g, "").split("\n").map(function (l) { return "    " + l; }) : []; }
+  function intv(id) { var v = parseInt($(id).value, 10); return isNaN(v) ? 0 : Math.max(0, v); }
+  function blank(id) { return $(id).value === ""; }
+  function setBanner(msg, kind) { var b = $("banner"); if (!msg) { b.className = "banner"; b.textContent = ""; return; } b.className = "banner " + (kind || "info"); b.textContent = msg; }
+  function fileBase() {
+    var s = ($("subject").value.trim() || "Question_Bank"); var t = $("topic").value.trim();
+    var name = (s + (t ? "_" + t : "")).replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, ""); return name || "Question_Bank";
+  }
+
+  // ---------- provider / key storage ----------
+  function currentProvider() { var v = $("provider").value; return PROVIDERS[v] ? v : "anthropic"; }
+  function keyStoreName(prov) { return "qbank_key_" + prov; }
+  function modelStoreName(prov) { return "qbank_model_" + prov; }
+  function getKey(prov) { try { return localStorage.getItem(keyStoreName(prov)) || ""; } catch (e) { return ""; } }
+  function getModel(prov) { try { return localStorage.getItem(modelStoreName(prov)) || ""; } catch (e) { return ""; } }
+
+  function updateProviderUI() {
+    var prov = currentProvider(), cfg = PROVIDERS[prov];
+    $("keyLabel").textContent = cfg.label + " API key";
+    $("apiKey").placeholder = cfg.keyPlaceholder;
+    $("apiKey").value = getKey(prov);
+    $("model").value = getModel(prov) || cfg.defaultModel;
+    $("modelList").innerHTML = cfg.models.map(function (m) { return '<option value="' + esc(m) + '"></option>'; }).join("");
+    $("keyHelp").innerHTML = "Your key is stored only in this browser (localStorage) and sent directly to " + esc(cfg.label) + " &mdash; avoid using it on a shared computer. Get a key at <a href=\"" + cfg.link + "\" target=\"_blank\" rel=\"noopener\">" + cfg.linkText + "</a>. If you open this page inside Cowork, no key is needed.";
+  }
+
+  // ---------- state ----------
+  function saveState() {
+    var s = {
+      subject: $("subject").value, topic: $("topic").value, level: $("level").value, syllabus: $("syllabus").value,
+      numA: $("numA").value, numB: $("numB").value, numC: $("numC").value,
+      aTheory: $("aTheory").value, aCoding: $("aCoding").value, bTheory: $("bTheory").value, bCoding: $("bCoding").value, cTheory: $("cTheory").value, cCoding: $("cCoding").value,
+      dEasy: $("dEasy").value, dMed: $("dMed").value, dHard: $("dHard").value, sepKey: $("sepKey").checked,
+      notes: $("notes").value
+    };
+    try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch (e) {}
+  }
+  function loadState() {
+    try {
+      var s = JSON.parse(localStorage.getItem(LS_KEY) || "null"); if (!s) return false;
+      $("subject").value = s.subject || ""; $("topic").value = s.topic || ""; if (s.level) $("level").value = s.level; $("syllabus").value = s.syllabus || "";
+      $("numA").value = s.numA != null ? s.numA : ""; $("numB").value = s.numB != null ? s.numB : ""; $("numC").value = s.numC != null ? s.numC : "";
+      ["aTheory", "aCoding", "bTheory", "bCoding", "cTheory", "cCoding"].forEach(function (k) { $(k).value = s[k] != null ? s[k] : ""; });
+      $("dEasy").value = s.dEasy != null ? s.dEasy : ""; $("dMed").value = s.dMed != null ? s.dMed : ""; $("dHard").value = s.dHard != null ? s.dHard : "";
+      $("sepKey").checked = s.sepKey !== false; $("notes").value = s.notes || ""; return true;
+    } catch (e) { return false; }
+  }
+
+  function updateSum() {
+    var t = (+$("dEasy").value || 0) + (+$("dMed").value || 0) + (+$("dHard").value || 0);
+    var n = $("sumnote"); n.textContent = "Total: " + t + "%"; n.className = "sumnote " + (t === 100 ? "ok" : "bad"); return t;
+  }
+  function partStatus(name, thId, cdId, cntId) {
+    var cnt = intv(cntId);
+    if (blank(thId) && blank(cdId)) return { line: name + ": auto (" + cnt + " questions)", ok: true };
+    var th = intv(thId), cd = intv(cdId), sum = th + cd;
+    return { line: name + ": " + th + " theory + " + cd + " coding = " + sum + " / " + cnt, ok: sum === cnt };
+  }
+  function updateTypeNote() {
+    var a = partStatus("Part A", "aTheory", "aCoding", "numA");
+    var b = partStatus("Part B", "bTheory", "bCoding", "numB");
+    var c = partStatus("Part C", "cTheory", "cCoding", "numC");
+    var n = $("typenote");
+    n.textContent = [a.line, b.line, c.line].join("\n");
+    n.className = "sumnote " + (a.ok && b.ok && c.ok ? "ok" : "bad");
+  }
+
+  // ---------- prompt ----------
+  function typeLine(name, thId, cdId) {
+    if (blank(thId) && blank(cdId)) return "";
+    return "  In " + name + ", include approximately " + intv(thId) + " theory-based and " + intv(cdId) + " coding/programming-based question(s).\n";
+  }
+  function buildPrompt() {
+    var nA = intv("numA"), nB = intv("numB"), nC = intv("numC");
+    var de = +$("dEasy").value || 0, dm = +$("dMed").value || 0, dh = +$("dHard").value || 0;
+    var subject = $("subject").value.trim() || "the subject", topic = $("topic").value.trim(), level = $("level").value, syllabus = $("syllabus").value.trim();
+    var notes = $("notes").value.trim();
+    var p = "";
+    p += "You are an experienced university examiner and curriculum expert. ";
+    p += "Generate a balanced question bank STRICTLY from the syllabus below. ";
+    p += "Do NOT use any topic that is not explicitly in the syllabus. Avoid duplicate or near-duplicate questions. ";
+    p += "Distribute questions as evenly as possible across all units/topics. ";
+    p += "Use clear academic language suitable for " + level + " students.\n\n";
+    p += "SUBJECT: " + subject + (topic ? (" (Topic: " + topic + ")") : "") + "\n\n";
+    p += "SYLLABUS:\n" + syllabus + "\n\n";
+    p += "Produce exactly:\n";
+    p += "- Part A: " + nA + " multiple-choice questions, each with exactly 4 options and one correct answer letter (A-D).\n";
+    p += "- Part B: " + nB + " short-answer questions (2 marks; answerable in 2-4 lines) with a concise model answer.\n";
+    p += "- Part C: " + nC + " long-answer questions (16 marks) with an outline of 4-7 expected answer points.\n";
+    p += "Overall difficulty mix target: " + de + "% Easy, " + dm + "% Medium, " + dh + "% Difficult (tag each Easy/Medium/Difficult; used only for balancing).\n";
+    var tl = typeLine("Part A", "aTheory", "aCoding") + typeLine("Part B", "bTheory", "bCoding") + typeLine("Part C", "cTheory", "cCoding");
+    if (tl) {
+      p += "Question type requirements (theory vs coding), per section:\n" + tl;
+      p += "What a CODING question means in EACH section:\n";
+      p += "- Part A coding = code-SNIPPET MCQ: put a short code snippet in the 'code' field (with real line breaks and indentation), and in 'q' ask the student to predict the output, identify the bug/error, or state what the snippet does; provide 4 options and one correct answer.\n";
+      p += "- Part B coding = short programming task: a small write-a-fragment, trace-the-output, or brief-implementation question answerable in a few lines (include a snippet in 'code' only if the question shows code).\n";
+      p += "- Part C coding = SCENARIO-based: in 'q', describe a realistic real-world scenario and ask the student to design and write a complete program / function / algorithm to solve it; the 'outline' should list the expected solution approach and key steps. Leave 'code' empty unless you provide starter code.\n";
+      p += "For THEORY questions, the 'code' field must be an empty string.\n";
+    }
+    if (notes) {
+      p += "\nADDITIONAL INSTRUCTIONS / COMMENTS FROM THE EXAMINER (follow these closely, but every question must still stay within the syllabus above):\n" + notes + "\n";
+    }
+    p += "\nReturn ONLY valid minified JSON (no markdown, no commentary, no code fences) with this exact shape. ";
+    p += "Put any code ONLY in the 'code' field as plain text with newlines (\\n); never wrap it in markdown fences:\n";
+    p += '{"partA":[{"q":"","code":"","options":["","","",""],"answer":"A","difficulty":"Easy"}],';
+    p += '"partB":[{"q":"","code":"","answer":"","difficulty":"Easy"}],';
+    p += '"partC":[{"q":"","code":"","outline":["",""],"difficulty":"Medium"}]}';
+    return p;
+  }
+
+  // ---------- network helper ----------
+  function postJSON(url, headers, body) {
+    return fetch(url, { method: "POST", headers: headers, body: JSON.stringify(body) }).then(function (resp) {
+      return resp.json().then(function (j) {
+        if (!resp.ok) { var m = j && j.error && (j.error.message || j.error); throw new Error("API error: " + (m || (resp.status + " " + resp.statusText))); }
+        return j;
+      }, function () { if (!resp.ok) throw new Error("API error: " + resp.status + " " + resp.statusText); return {}; });
+    });
+  }
+
+  // ---------- AI call (Cowork or chosen provider) ----------
+  function callAI(prompt, syllabus) {
+    if (window.cowork && typeof window.cowork.askClaude === "function") return Promise.resolve(window.cowork.askClaude(prompt, [syllabus]));
+    var prov = currentProvider(), key = getKey(prov);
+    if (!key) return Promise.reject(new Error("Enter and save your " + PROVIDERS[prov].label + " API key in AI Settings."));
+    var model = $("model").value.trim() || PROVIDERS[prov].defaultModel;
+
+    if (prov === "anthropic") {
+      return postJSON("https://api.anthropic.com/v1/messages",
+        { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+        { model: model, max_tokens: 8192, messages: [{ role: "user", content: prompt }] }
+      ).then(function (d) { return (d && Array.isArray(d.content)) ? d.content.map(function (b) { return b.text || ""; }).join("") : d; });
+    }
+    if (prov === "gemini") {
+      var url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key);
+      return postJSON(url, { "content-type": "application/json" },
+        { contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 8192, temperature: 0.7, responseMimeType: "application/json" } }
+      ).then(function (d) {
+        if (d && d.candidates && d.candidates[0] && d.candidates[0].content && Array.isArray(d.candidates[0].content.parts))
+          return d.candidates[0].content.parts.map(function (p) { return p.text || ""; }).join("");
+        return d;
+      });
+    }
+    // openrouter
+    return postJSON("https://openrouter.ai/api/v1/chat/completions",
+      { "content-type": "application/json", "Authorization": "Bearer " + key, "X-Title": "Question Bank Generator" },
+      { model: model, max_tokens: 8192, messages: [{ role: "user", content: prompt }] }
+    ).then(function (d) { return (d && d.choices && d.choices[0] && d.choices[0].message) ? d.choices[0].message.content : d; });
+  }
+
+  // ---------- robust JSON parse ----------
+  function parseModel(raw) {
+    var text = raw;
+    if (text && typeof text === "object") {
+      if (typeof text.text === "string") text = text.text;
+      else if (typeof text.content === "string") text = text.content;
+      else if (Array.isArray(text.content) && text.content[0] && text.content[0].text) text = text.content[0].text;
+      else if (typeof text.response === "string") text = text.response;
+      else text = JSON.stringify(text);
+    }
+    text = String(text == null ? "" : text).trim().replace(/^```[a-zA-Z]*\s*/, "").replace(/\s*```$/, "");
+    try { return JSON.parse(text); } catch (e) {}
+    var a = text.indexOf("{"), b = text.lastIndexOf("}");
+    if (a !== -1 && b !== -1 && b > a) { try { return JSON.parse(text.slice(a, b + 1)); } catch (e2) {} }
+    return null;
+  }
+
+  // ---------- body builder (NO difficulty tags) ----------
+  function makeBodyHTML(data, opts) {
+    var sepKey = opts.sepKey, subject = opts.subject, topic = opts.topic;
+    var A = Array.isArray(data.partA) ? data.partA : [], B = Array.isArray(data.partB) ? data.partB : [], C = Array.isArray(data.partC) ? data.partC : [];
+    var marks = [];
+    if (A.length) marks.push("Part A: " + A.length + " &times; 1 = " + A.length);
+    if (B.length) marks.push("Part B: " + B.length + " &times; 2 = " + (B.length * 2));
+    if (C.length) marks.push("Part C: " + C.length + " &times; 16 = " + (C.length * 16));
+    var h = "";
+    h += '<div class="paper-head"><h2>Question Bank</h2>';
+    h += '<div class="sub">' + esc(subject || "") + (topic ? (" &mdash; " + esc(topic)) : "") + '</div>';
+    if (marks.length) h += '<div class="marks">' + marks.join("  |  ") + ' marks</div>';
+    h += '</div>';
+    if (A.length) {
+      h += '<div class="part-title">Part A &mdash; Multiple Choice Questions</div><div class="part-instr">Choose the most appropriate answer.</div>';
+      A.forEach(function (it, i) {
+        h += '<div class="q"><span class="stem"><span class="num">Q' + (i + 1) + '.</span> ' + esc(it.q) + '</span>' + codeBlock(it);
+        var o = Array.isArray(it.options) ? it.options : []; h += '<ul class="opts">';
+        o.slice(0, 8).forEach(function (op, j) { h += '<li><span class="ol">' + letter(j) + ')</span>' + esc(op) + '</li>'; });
+        h += '</ul></div>';
+      });
+    }
+    if (B.length) {
+      h += '<div class="part-title">Part B &mdash; Short Answer Questions (2 marks each)</div><div class="part-instr">Answer briefly, in 2&ndash;4 lines each.</div>';
+      B.forEach(function (it, i) { h += '<div class="q"><span class="stem"><span class="num">Q' + (i + 1) + '.</span> ' + esc(it.q) + '</span>' + codeBlock(it) + '</div>'; });
+    }
+    if (C.length) {
+      h += '<div class="part-title">Part C &mdash; Long Answer Questions (16 marks each)</div><div class="part-instr">Answer in detail with algorithms, diagrams, and examples where applicable.</div>';
+      C.forEach(function (it, i) { h += '<div class="q"><span class="stem"><span class="num">Q' + (i + 1) + '.</span> ' + esc(it.q) + '</span>' + codeBlock(it) + '</div>'; });
+    }
+    if (sepKey) {
+      h += '<div class="keywrap"><h2>Answer Key</h2>';
+      if (A.length) {
+        h += '<div class="part-title">Part A (MCQs)</div><table class="akey"><tr><th>Q</th><th>Ans</th><th>Q</th><th>Ans</th><th>Q</th><th>Ans</th><th>Q</th><th>Ans</th><th>Q</th><th>Ans</th></tr>';
+        for (var r = 0; r < A.length; r += 5) {
+          h += '<tr>';
+          for (var c = 0; c < 5; c++) { var idx = r + c; if (idx < A.length) h += '<td>Q' + (idx + 1) + '</td><td><b>' + esc((A[idx].answer || "").toString().trim().toUpperCase().slice(0, 1)) + '</b></td>'; else h += '<td></td><td></td>'; }
+          h += '</tr>';
+        }
+        h += '</table>';
+        A.forEach(function (it, i) {
+          var L = (it.answer || "").toString().trim().toUpperCase().slice(0, 1), ai = L.charCodeAt(0) - 65, o = Array.isArray(it.options) ? it.options : [];
+          var full = (ai >= 0 && ai < o.length) ? (L + ") " + o[ai]) : L;
+          h += '<div class="keyitem"><span class="aa"><b>Q' + (i + 1) + ':</b> ' + esc(full) + '</span></div>';
+        });
+      }
+      if (B.length) { h += '<div class="part-title">Part B (Model Answers)</div>'; B.forEach(function (it, i) { h += '<div class="keyitem"><div class="qq">Q' + (i + 1) + '. ' + esc(it.q) + '</div><div class="aa">' + esc(it.answer || "") + '</div></div>'; }); }
+      if (C.length) {
+        h += '<div class="part-title">Part C (Answer Outlines)</div>';
+        C.forEach(function (it, i) { h += '<div class="keyitem"><div class="qq">Q' + (i + 1) + '. ' + esc(it.q) + '</div>'; var pts = Array.isArray(it.outline) ? it.outline : []; if (pts.length) { h += '<ul>'; pts.forEach(function (p) { h += '<li>' + esc(p) + '</li>'; }); h += '</ul>'; } h += '</div>'; });
+      }
+      h += '</div>';
+    }
+    return h;
+  }
+
+  function render(data, opts) {
+    $("paper").innerHTML = makeBodyHTML(data, opts);
+    $("paper").style.display = "block"; $("empty").style.display = "none";
+    ["wordBtn", "pdfBtn", "printBtn", "copyBtn", "regenBtn"].forEach(function (id) { $(id).disabled = false; });
+  }
+
+  // ---------- exports ----------
+  function triggerDownload(blob, filename) {
+    var url = URL.createObjectURL(blob); var a = document.createElement("a");
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+    setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1200);
+  }
+  function wordStyles() {
+    return "body{font-family:Arial,sans-serif;font-size:11pt;color:#1c2433;}"
+      + ".paper-head{text-align:center;border-bottom:1.5pt solid #2e75b6;padding-bottom:6pt;margin-bottom:8pt;}"
+      + ".paper-head h2{color:#1f4e79;font-size:18pt;margin:0;} .paper-head .sub{color:#555;font-size:10pt;margin-top:3pt;} .paper-head .marks{color:#555;font-size:9pt;margin-top:4pt;}"
+      + ".part-title{color:#1f4e79;font-size:13pt;font-weight:bold;border-bottom:1pt solid #999;padding-bottom:3pt;margin:14pt 0 3pt;}"
+      + ".part-instr{font-style:italic;color:#666;font-size:9pt;margin:2pt 0 8pt;}"
+      + ".q{margin:7pt 0;} .num{color:#1f4e79;font-weight:bold;} .stem{font-weight:bold;}"
+      + "pre.code{background:#f3f5f9;border:1pt solid #ccc;border-radius:4pt;padding:6pt 8pt;margin:4pt 0;font-family:Consolas,'Courier New',monospace;font-size:9.5pt;white-space:pre-wrap;}"
+      + ".opts{list-style:none;padding-left:20pt;margin:3pt 0;} .opts li{margin:1pt 0;} .ol{font-weight:bold;}"
+      + ".keywrap{margin-top:18pt;border-top:1.5pt solid #2e75b6;padding-top:8pt;} .keywrap h2{color:#1f4e79;text-align:center;font-size:15pt;}"
+      + "table.akey{border-collapse:collapse;width:100%;font-size:10pt;margin:6pt 0 12pt;} table.akey td,table.akey th{border:1pt solid #999;padding:3pt 6pt;text-align:center;} table.akey th{background:#e8f0fb;color:#1f4e79;}"
+      + ".keyitem{margin:7pt 0;} .keyitem .qq{font-weight:bold;} .keyitem .aa{margin-top:1pt;} .keyitem ul{margin:3pt 0;padding-left:20pt;}";
+  }
+  function downloadWord() {
+    if (!lastData) return;
+    var body = makeBodyHTML(lastData, lastOpts || currentOpts());
+    var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Question Bank</title><style>' + wordStyles() + '</style></head><body>' + body + '</body></html>';
+    triggerDownload(new Blob(["﻿", html], { type: "application/msword" }), fileBase() + ".doc");
+    $("status").textContent = "Word document downloaded.";
+  }
+  function downloadPDF() {
+    if (!lastData) return;
+    if (!(window.jspdf && window.html2canvas)) { setBanner("PDF library did not load (no internet?). Use Print → Save as PDF instead.", "err"); return; }
+    setBanner(""); $("status").innerHTML = '<span class="spinner"></span>Building PDF...';
+    var el = $("paper"), prevBg = el.style.background; el.style.background = "#ffffff";
+    window.html2canvas(el, { scale: 2, backgroundColor: "#ffffff", useCORS: true }).then(function (canvas) {
+      el.style.background = prevBg;
+      var jsPDF = window.jspdf.jsPDF, pdf = new jsPDF("p", "mm", "a4");
+      var pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight(), margin = 10;
+      var imgW = pw - margin * 2, imgH = canvas.height * imgW / canvas.width, img = canvas.toDataURL("image/jpeg", 0.92);
+      var heightLeft = imgH, position = margin;
+      pdf.addImage(img, "JPEG", margin, position, imgW, imgH); heightLeft -= (ph - margin * 2);
+      while (heightLeft > 0) { position = margin - (imgH - heightLeft); pdf.addPage(); pdf.addImage(img, "JPEG", margin, position, imgW, imgH); heightLeft -= (ph - margin * 2); }
+      pdf.save(fileBase() + ".pdf"); $("status").textContent = "PDF downloaded.";
+    }).catch(function (err) { el.style.background = prevBg; setBanner("Could not build PDF: " + (err && err.message ? err.message : "unknown") + ". Use Print → Save as PDF instead.", "err"); $("status").textContent = ""; });
+  }
+  function toPlainText(data, opts) {
+    var lines = [], A = data.partA || [], B = data.partB || [], C = data.partC || [];
+    lines.push("QUESTION BANK"); lines.push((opts.subject || "") + (opts.topic ? (" - " + opts.topic) : "")); lines.push("");
+    if (A.length) { lines.push("PART A - MULTIPLE CHOICE QUESTIONS"); A.forEach(function (it, i) { lines.push("Q" + (i + 1) + ". " + it.q); codeLines(it).forEach(function (l) { lines.push(l); }); (it.options || []).forEach(function (o, j) { lines.push("   " + letter(j) + ") " + o); }); lines.push(""); }); }
+    if (B.length) { lines.push("PART B - SHORT ANSWER (2 marks)"); B.forEach(function (it, i) { lines.push("Q" + (i + 1) + ". " + it.q); codeLines(it).forEach(function (l) { lines.push(l); }); }); lines.push(""); }
+    if (C.length) { lines.push("PART C - LONG ANSWER (16 marks)"); C.forEach(function (it, i) { lines.push("Q" + (i + 1) + ". " + it.q); codeLines(it).forEach(function (l) { lines.push(l); }); }); lines.push(""); }
+    if (opts.sepKey) {
+      lines.push("==================== ANSWER KEY ====================");
+      if (A.length) { lines.push("Part A:"); A.forEach(function (it, i) { var L = (it.answer || "").toString().trim().toUpperCase().slice(0, 1), ai = L.charCodeAt(0) - 65; lines.push("Q" + (i + 1) + ": " + L + ") " + ((it.options || [])[ai] || "")); }); lines.push(""); }
+      if (B.length) { lines.push("Part B:"); B.forEach(function (it, i) { lines.push("Q" + (i + 1) + ". " + it.q); lines.push("   " + (it.answer || "")); }); lines.push(""); }
+      if (C.length) { lines.push("Part C:"); C.forEach(function (it, i) { lines.push("Q" + (i + 1) + ". " + it.q); (it.outline || []).forEach(function (p) { lines.push("   - " + p); }); }); }
+    }
+    return lines.join("\n");
+  }
+
+  // ---------- generation ----------
+  var lastData = null, lastOpts = null;
+  function currentOpts() { return { subject: $("subject").value.trim(), topic: $("topic").value.trim(), sepKey: $("sepKey").checked }; }
+  function setBusy(busy, msg) { $("genBtn").disabled = busy; $("regenBtn").disabled = busy; $("status").innerHTML = busy ? ('<span class="spinner"></span>' + (msg || "Generating...")) : (msg || ""); }
+  function generate() {
+    setBanner("");
+    var syllabus = $("syllabus").value.trim();
+    if (!syllabus) { setBanner("Please paste a syllabus first.", "err"); return; }
+    if (intv("numA") + intv("numB") + intv("numC") === 0) { setBanner("Enter how many questions you want in at least one part (A, B, or C).", "err"); return; }
+    if (updateSum() !== 100) { setBanner("Difficulty percentages should add up to 100%.", "err"); return; }
+    var inCowork = window.cowork && typeof window.cowork.askClaude === "function";
+    if (!inCowork && !getKey(currentProvider())) { setBanner("Enter and save your " + PROVIDERS[currentProvider()].label + " API key in AI Settings.", "err"); $("apiKey").focus(); return; }
+    saveState(); setBusy(true, "Writing questions from your syllabus...");
+    var opts = currentOpts();
+    callAI(buildPrompt(), syllabus).then(function (res) {
+      var data = parseModel(res);
+      if (!data || (!data.partA && !data.partB && !data.partC)) throw new Error("Could not read the AI response. Please try Regenerate (or another model).");
+      lastData = data; lastOpts = opts; render(data, opts);
+      try { localStorage.setItem(LS_OUT, JSON.stringify({ data: data, opts: opts })); } catch (e) {}
+      setBusy(false, "Done. Review questions before use.");
+    }).catch(function (err) { setBusy(false, ""); setBanner((err && err.message) ? err.message : "Generation failed. Please try again.", "err"); });
+  }
+
+  // ---------- events ----------
+  $("genBtn").addEventListener("click", generate);
+  $("regenBtn").addEventListener("click", generate);
+  $("wordBtn").addEventListener("click", downloadWord);
+  $("pdfBtn").addEventListener("click", downloadPDF);
+  $("printBtn").addEventListener("click", function () { window.print(); });
+  $("copyBtn").addEventListener("click", function () {
+    if (!lastData) return; var txt = toPlainText(lastData, lastOpts || currentOpts());
+    var done = function () { $("status").textContent = "Copied to clipboard."; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt); done(); });
+    else { fallbackCopy(txt); done(); }
+  });
+  function fallbackCopy(txt) { var ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (e) {} document.body.removeChild(ta); }
+
+  $("exampleBtn").addEventListener("click", function () { $("subject").value = EXAMPLE.subject; $("topic").value = EXAMPLE.topic; $("syllabus").value = EXAMPLE.syllabus; saveState(); updateTypeNote(); setBanner("Example syllabus loaded. Click Generate.", "info"); });
+  $("clearBtn").addEventListener("click", function () { $("syllabus").value = ""; $("subject").value = ""; $("topic").value = ""; saveState(); setBanner(""); $("syllabus").focus(); });
+
+  $("provider").addEventListener("change", function () { try { localStorage.setItem(LS_PROVIDER, currentProvider()); } catch (e) {} updateProviderUI(); });
+  $("showKey").addEventListener("click", function () { var f = $("apiKey"); if (f.type === "password") { f.type = "text"; this.textContent = "Hide"; } else { f.type = "password"; this.textContent = "Show"; } });
+  $("saveKey").addEventListener("click", function () {
+    var prov = currentProvider();
+    try { localStorage.setItem(keyStoreName(prov), $("apiKey").value.trim()); localStorage.setItem(modelStoreName(prov), $("model").value.trim()); } catch (e) {}
+    $("keySaved").textContent = $("apiKey").value.trim() ? (PROVIDERS[prov].label + " key saved in this browser.") : "Key cleared.";
+    setTimeout(function () { $("keySaved").textContent = ""; }, 2500);
+  });
+  $("model").addEventListener("change", function () { try { localStorage.setItem(modelStoreName(currentProvider()), $("model").value.trim()); } catch (e) {} });
+
+  ["dEasy", "dMed", "dHard"].forEach(function (id) { $(id).addEventListener("input", updateSum); });
+  ["numA", "numB", "numC", "aTheory", "aCoding", "bTheory", "bCoding", "cTheory", "cCoding"].forEach(function (id) { $(id).addEventListener("input", updateTypeNote); });
+  ["subject", "topic", "level", "syllabus", "numA", "numB", "numC", "aTheory", "aCoding", "bTheory", "bCoding", "cTheory", "cCoding", "dEasy", "dMed", "dHard", "sepKey", "notes"].forEach(function (id) { $(id).addEventListener("change", saveState); });
+
+  // ---------- init ----------
+  loadState(); // start blank unless the user has previously saved their own inputs
+  try { var sp = localStorage.getItem(LS_PROVIDER); if (sp && PROVIDERS[sp]) $("provider").value = sp; } catch (e) {}
+  updateProviderUI(); updateSum(); updateTypeNote();
+  try { var saved = JSON.parse(localStorage.getItem(LS_OUT) || "null"); if (saved && saved.data) { lastData = saved.data; lastOpts = saved.opts; render(saved.data, saved.opts || currentOpts()); $("status").textContent = "Showing your last generated paper."; } } catch (e) {}
+})();
+</script>
+</body>
+</html>
